@@ -173,19 +173,21 @@
             ];
             indexParticles.forEach(p => hand.add(p));
             
-            // MIDDLE FINGER - EXTENDED UP (the main gesture!)
-            const middleBase = new THREE.Vector3(-0.5, 2, 0);
-            const middleJoint1 = new THREE.Vector3(-0.5, 4, 0);
-            const middleJoint2 = new THREE.Vector3(-0.5, 6, 0);
-            const middleJoint3 = new THREE.Vector3(-0.5, 7.5, 0);
-            const middleTip = new THREE.Vector3(-0.5, 8.5, 0);
-            
+            // MIDDLE FINGER - EXTENDED UP (realistic, straight, centered, matching reference)
+            const middleBase = new THREE.Vector3(0, 2.1, 0);
+            const middleJoint1 = new THREE.Vector3(0, 4.2, 0);
+            const middleJoint2 = new THREE.Vector3(0, 6.2, 0);
+            const middleJoint3 = new THREE.Vector3(0, 7.6, 0);
+            const middleTip = new THREE.Vector3(0, 8.9, 0);
+
+            // Thinner, smoother, longer — giống tay thật
             const middleParticles = [
-                ...createFingerSegment(middleBase, middleJoint1, 0.6, 0.55, 15),
-                ...createFingerSegment(middleJoint1, middleJoint2, 0.55, 0.5, 15),
-                ...createFingerSegment(middleJoint2, middleJoint3, 0.5, 0.45, 15),
-                ...createFingerSegment(middleJoint3, middleTip, 0.45, 0.35, 15)
+                ...createFingerSegment(middleBase, middleJoint1, 0.55, 0.50, 18),
+                ...createFingerSegment(middleJoint1, middleJoint2, 0.50, 0.44, 18),
+                ...createFingerSegment(middleJoint2, middleJoint3, 0.44, 0.36, 18),
+                ...createFingerSegment(middleJoint3, middleTip, 0.36, 0.30, 18)
             ];
+
             middleParticles.forEach(p => hand.add(p));
             
             // RING FINGER - Folded down
