@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Particle Finger</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 10;
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        
+        #info h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="info">
+        <h1>🖕 3D Particle Finger</h1>
+        <p>Auto-rotating | Particle Effects</p>
+        <p>Drag to rotate | Scroll to zoom</p>
+    </div>
+    <div id="loading">Loading...</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x667eea, 10, 50);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 15;
+        camera.position.y = 2;
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+        
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+        
+        const pointLight1 = new THREE.PointLight(0xff00ff, 1, 100);
+        pointLight1.position.set(10, 10, 10);
+        scene.add(pointLight1);
+        
+        const pointLight2 = new THREE.PointLight(0x00ffff, 1, 100);
+        pointLight2.position.set(-10, -10, 10);
+        scene.add(pointLight2);
+        
+        // Create finger geometry using particles
+        function createFingerParticles() {
+            const particles = new THREE.Group();
+            
+            // Define finger segments (palm to tip)
+            const segments = [
+                // Palm base (wider)
+                { y: 0, radius: 1.2, height: 1.5 },
+                // Lower finger
+                { y: 1.5, radius: 0.8, height: 2 },
+                // Middle finger
+                { y: 3.5, radius: 0.7, height: 2 },
+                // Upper finger
+                { y: 5.5, radius: 0.6, height: 1.8 },
+                // Fingertip
+                { y: 7.3, radius: 0.5, height: 1.2 }
+            ];
+            
+            const particleGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+            const particleMaterial = new THREE.MeshPhongMaterial({
+                color: 0xffd4a3,
+                emissive: 0xff9966,
+                emissiveIntensity: 0.2,
+                shininess: 30
+            });
+            
+            // Create particles for each segment
+            segments.forEach((segment, segIndex) => {
+                const numRings = Math.floor(segment.height * 8);
+                const particlesPerRing = Math.floor(segment.radius * 20);
+                
+                for (let ring = 0; ring < numRings; ring++) {
+                    const yPos = segment.y + (ring / numRings) * segment.height;
+                    const ringRadius = segment.radius * (1 - Math.abs(ring - numRings/2) / numRings * 0.3);
+                    
+                    for (let i = 0; i < particlesPerRing; i++) {
+                        const angle = (i / particlesPerRing) * Math.PI * 2;
+                        const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
+                        
+                        const x = Math.cos(angle) * ringRadius;
+                        const z = Math.sin(angle) * ringRadius;
+                        
+                        particle.position.set(x, yPos, z);
+                        
+                        // Store original position for animation
+                        particle.userData.originalPosition = particle.position.clone();
+                        particle.userData.offset = Math.random() * Math.PI * 2;
+                        particle.userData.speed = 0.5 + Math.random() * 0.5;
+                        
+                        particles.add(particle);
+                    }
+                }
+            });
+            
+            // Add some random particles for organic look
+            for (let i = 0; i < 200; i++) {
+                const particle = new THREE.Mesh(particleGeometry, particleMaterial.clone());
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                const radius = 0.5 + Math.random() * 1.5;
+                const yOffset = Math.random() * 8;
+                
+                particle.position.set(
+                    Math.sin(phi) * Math.cos(theta) * radius,
+                    yOffset,
+                    Math.sin(phi) * Math.sin(theta) * radius
+                );
+                
+                particle.userData.originalPosition = particle.position.clone();
+                particle.userData.offset = Math.random() * Math.PI * 2;
+                particle.userData.speed = 0.5 + Math.random() * 0.5;
+                
+                particles.add(particle);
+            }
+            
+            return particles;
+        }
+        
+        const fingerParticles = createFingerParticles();
+        scene.add(fingerParticles);
+        
+        // Mouse interaction
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetRotationX = 0;
+        let targetRotationY = 0;
+        
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+            mouseY = -(event.clientY / window.innerHeight) * 2 + 1;
+        });
+        
+        // Scroll zoom
+        document.addEventListener('wheel', (event) => {
+            camera.position.z += event.deltaY * 0.01;
+            camera.position.z = Math.max(8, Math.min(25, camera.position.z));
+        });
+        
+        // Animation variables
+        let time = 0;
+        let autoRotate = true;
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+            
+            // Auto-rotation
+            if (autoRotate) {
+                fingerParticles.rotation.y += 0.005;
+            }
+            
+            // Mouse interaction
+            targetRotationX = mouseY * 0.5;
+            targetRotationY = mouseX * 0.5;
+            fingerParticles.rotation.x += (targetRotationX - fingerParticles.rotation.x) * 0.05;
+            
+            // Particle dispersion effect
+            fingerParticles.children.forEach((particle, index) => {
+                if (particle.userData.originalPosition) {
+                    const offset = particle.userData.offset;
+                    const speed = particle.userData.speed;
+                    
+                    // Gentle floating motion
+                    const floatX = Math.sin(time * speed + offset) * 0.1;
+                    const floatY = Math.cos(time * speed * 0.7 + offset) * 0.1;
+                    const floatZ = Math.sin(time * speed * 0.5 + offset) * 0.1;
+                    
+                    particle.position.x = particle.userData.originalPosition.x + floatX;
+                    particle.position.y = particle.userData.originalPosition.y + floatY;
+                    particle.position.z = particle.userData.originalPosition.z + floatZ;
+                    
+                    // Subtle rotation
+                    particle.rotation.x += 0.01;
+                    particle.rotation.y += 0.01;
+                    
+                    // Color variation
+                    const hue = (time * 20 + index * 0.5) % 360;
+                    particle.material.emissiveIntensity = 0.2 + Math.sin(time * 2 + offset) * 0.1;
+                }
+            });
+            
+            // Animate lights
+            pointLight1.position.x = Math.sin(time) * 10;
+            pointLight1.position.z = Math.cos(time) * 10;
+            
+            pointLight2.position.x = Math.cos(time * 0.7) * 10;
+            pointLight2.position.z = Math.sin(time * 0.7) * 10;
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Hide loading screen
+        setTimeout(() => {
+            document.getElementById('loading').style.display = 'none';
+        }, 500);
+        
+        // Start animation
+        animate();
+        
+        console.log('3D Particle Finger loaded successfully! 🖕');
+    </script>
+</body>
+</html>
