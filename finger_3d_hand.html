@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Middle Finger Hand</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            touch-action: none;
+        }
+        
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 10;
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+        }
+        
+        #info h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            z-index: 5;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    <div id="info">
+        <h1>🖕 3D Middle Finger</h1>
+        <p>Complete Hand with Particles</p>
+        <p>Drag to rotate 360° | Scroll to zoom</p>
+    </div>
+    <div id="loading">Loading...</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x667eea, 10, 50);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 20;
+        camera.position.y = 5;
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+        
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        
+        const pointLight1 = new THREE.PointLight(0xff00ff, 1, 100);
+        pointLight1.position.set(10, 10, 10);
+        scene.add(pointLight1);
+        
+        const pointLight2 = new THREE.PointLight(0x00ffff, 1, 100);
+        pointLight2.position.set(-10, -10, 10);
+        scene.add(pointLight2);
+        
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        directionalLight.position.set(0, 10, 5);
+        scene.add(directionalLight);
+        
+        // Create complete hand with middle finger gesture
+        function createHandWithMiddleFinger() {
+            const hand = new THREE.Group();
+            
+            const particleGeometry = new THREE.SphereGeometry(0.08, 8, 8);
+            const skinMaterial = new THREE.MeshPhongMaterial({
+                color: 0xffd4a3,
+                emissive: 0xff9966,
+                emissiveIntensity: 0.2,
+                shininess: 30
+            });
+            
+            // Helper function to create a finger segment
+            function createFingerSegment(startPos, endPos, startRadius, endRadius, particleDensity = 15) {
+                const particles = [];
+                const length = startPos.distanceTo(endPos);
+                const segments = Math.floor(length * particleDensity);
+                
+                for (let i = 0; i <= segments; i++) {
+                    const t = i / segments;
+                    const radius = startRadius + (endRadius - startRadius) * t;
+                    const pos = new THREE.Vector3().lerpVectors(startPos, endPos, t);
+                    
+                    const ringsPerSegment = Math.floor(radius * 15);
+                    for (let j = 0; j < ringsPerSegment; j++) {
+                        const angle = (j / ringsPerSegment) * Math.PI * 2;
+                        const particle = new THREE.Mesh(particleGeometry, skinMaterial.clone());
+                        
+                        const x = pos.x + Math.cos(angle) * radius;
+                        const y = pos.y;
+                        const z = pos.z + Math.sin(angle) * radius;
+                        
+                        particle.position.set(x, y, z);
+                        particle.userData.originalPosition = particle.position.clone();
+                        particle.userData.offset = Math.random() * Math.PI * 2;
+                        particle.userData.speed = 0.5 + Math.random() * 0.5;
+                        
+                        particles.push(particle);
+                    }
+                }
+                
+                return particles;
+            }
+            
+            // PALM - Base of hand
+            const palmParticles = createFingerSegment(
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Vector3(0, 2, 0),
+                2.5,
+                2.2,
+                20
+            );
+            palmParticles.forEach(p => hand.add(p));
+            
+            // THUMB - Folded to the side
+            const thumbBase = new THREE.Vector3(-2, 1, 0.5);
+            const thumbMid = new THREE.Vector3(-2.5, 1.5, 0.8);
+            const thumbTip = new THREE.Vector3(-2.8, 1.2, 1);
+            
+            const thumbParticles = [
+                ...createFingerSegment(thumbBase, thumbMid, 0.6, 0.5, 12),
+                ...createFingerSegment(thumbMid, thumbTip, 0.5, 0.4, 12)
+            ];
+            thumbParticles.forEach(p => hand.add(p));
+            
+            // INDEX FINGER - Folded down
+            const indexBase = new THREE.Vector3(-1.5, 2, 0);
+            const indexMid1 = new THREE.Vector3(-1.5, 2.5, 1.5);
+            const indexMid2 = new THREE.Vector3(-1.5, 2, 2.5);
+            const indexTip = new THREE.Vector3(-1.5, 1.5, 3);
+            
+            const indexParticles = [
+                ...createFingerSegment(indexBase, indexMid1, 0.5, 0.45, 12),
+                ...createFingerSegment(indexMid1, indexMid2, 0.45, 0.4, 12),
+                ...createFingerSegment(indexMid2, indexTip, 0.4, 0.35, 12)
+            ];
+            indexParticles.forEach(p => hand.add(p));
+            
+            // MIDDLE FINGER - EXTENDED UP (the main gesture!)
+            const middleBase = new THREE.Vector3(-0.5, 2, 0);
+            const middleJoint1 = new THREE.Vector3(-0.5, 4, 0);
+            const middleJoint2 = new THREE.Vector3(-0.5, 6, 0);
+            const middleJoint3 = new THREE.Vector3(-0.5, 7.5, 0);
+            const middleTip = new THREE.Vector3(-0.5, 8.5, 0);
+            
+            const middleParticles = [
+                ...createFingerSegment(middleBase, middleJoint1, 0.6, 0.55, 15),
+                ...createFingerSegment(middleJoint1, middleJoint2, 0.55, 0.5, 15),
+                ...createFingerSegment(middleJoint2, middleJoint3, 0.5, 0.45, 15),
+                ...createFingerSegment(middleJoint3, middleTip, 0.45, 0.35, 15)
+            ];
+            middleParticles.forEach(p => hand.add(p));
+            
+            // RING FINGER - Folded down
+            const ringBase = new THREE.Vector3(0.5, 2, 0);
+            const ringMid1 = new THREE.Vector3(0.5, 2.5, 1.5);
+            const ringMid2 = new THREE.Vector3(0.5, 2, 2.5);
+            const ringTip = new THREE.Vector3(0.5, 1.5, 3);
+            
+            const ringParticles = [
+                ...createFingerSegment(ringBase, ringMid1, 0.5, 0.45, 12),
+                ...createFingerSegment(ringMid1, ringMid2, 0.45, 0.4, 12),
+                ...createFingerSegment(ringMid2, ringTip, 0.4, 0.35, 12)
+            ];
+            ringParticles.forEach(p => hand.add(p));
+            
+            // PINKY FINGER - Folded down
+            const pinkyBase = new THREE.Vector3(1.5, 2, 0);
+            const pinkyMid1 = new THREE.Vector3(1.5, 2.3, 1.2);
+            const pinkyMid2 = new THREE.Vector3(1.5, 1.8, 2);
+            const pinkyTip = new THREE.Vector3(1.5, 1.5, 2.5);
+            
+            const pinkyParticles = [
+                ...createFingerSegment(pinkyBase, pinkyMid1, 0.4, 0.35, 10),
+                ...createFingerSegment(pinkyMid1, pinkyMid2, 0.35, 0.3, 10),
+                ...createFingerSegment(pinkyMid2, pinkyTip, 0.3, 0.25, 10)
+            ];
+            pinkyParticles.forEach(p => hand.add(p));
+            
+            // Add some floating particles for effect
+            for (let i = 0; i < 300; i++) {
+                const particle = new THREE.Mesh(particleGeometry, skinMaterial.clone());
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+                const radius = 1 + Math.random() * 2;
+                const yOffset = Math.random() * 8;
+                
+                particle.position.set(
+                    Math.sin(phi) * Math.cos(theta) * radius,
+                    yOffset,
+                    Math.sin(phi) * Math.sin(theta) * radius
+                );
+                
+                particle.userData.originalPosition = particle.position.clone();
+                particle.userData.offset = Math.random() * Math.PI * 2;
+                particle.userData.speed = 0.5 + Math.random() * 0.5;
+                
+                hand.add(particle);
+            }
+            
+            return hand;
+        }
+        
+        const handGroup = createHandWithMiddleFinger();
+        scene.add(handGroup);
+        
+        // Mouse/Touch interaction for 360° rotation
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let rotationVelocity = { x: 0, y: 0 };
+        
+        // Mouse events
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+        
+        renderer.domElement.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+                
+                rotationVelocity.y = deltaX * 0.01;
+                rotationVelocity.x = deltaY * 0.01;
+                
+                handGroup.rotation.y += rotationVelocity.y;
+                handGroup.rotation.x += rotationVelocity.x;
+                
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+        });
+        
+        renderer.domElement.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        // Touch events for mobile
+        renderer.domElement.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            previousMousePosition = { 
+                x: e.touches[0].clientX, 
+                y: e.touches[0].clientY 
+            };
+        });
+        
+        renderer.domElement.addEventListener('touchmove', (e) => {
+            if (isDragging) {
+                const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                const deltaY = e.touches[0].clientY - previousMousePosition.y;
+                
+                rotationVelocity.y = deltaX * 0.01;
+                rotationVelocity.x = deltaY * 0.01;
+                
+                handGroup.rotation.y += rotationVelocity.y;
+                handGroup.rotation.x += rotationVelocity.x;
+                
+                previousMousePosition = { 
+                    x: e.touches[0].clientX, 
+                    y: e.touches[0].clientY 
+                };
+            }
+        });
+        
+        renderer.domElement.addEventListener('touchend', () => {
+            isDragging = false;
+        });
+        
+        // Scroll zoom
+        renderer.domElement.addEventListener('wheel', (event) => {
+            event.preventDefault();
+            camera.position.z += event.deltaY * 0.02;
+            camera.position.z = Math.max(10, Math.min(35, camera.position.z));
+        });
+        
+        // Animation variables
+        let time = 0;
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+            
+            // Auto-rotate slowly when not dragging
+            if (!isDragging) {
+                handGroup.rotation.y += 0.003;
+                rotationVelocity.x *= 0.95;
+                rotationVelocity.y *= 0.95;
+            }
+            
+            // Particle animation
+            handGroup.children.forEach((particle, index) => {
+                if (particle.userData.originalPosition) {
+                    const offset = particle.userData.offset;
+                    const speed = particle.userData.speed;
+                    
+                    // Gentle floating motion
+                    const floatX = Math.sin(time * speed + offset) * 0.08;
+                    const floatY = Math.cos(time * speed * 0.7 + offset) * 0.08;
+                    const floatZ = Math.sin(time * speed * 0.5 + offset) * 0.08;
+                    
+                    particle.position.x = particle.userData.originalPosition.x + floatX;
+                    particle.position.y = particle.userData.originalPosition.y + floatY;
+                    particle.position.z = particle.userData.originalPosition.z + floatZ;
+                    
+                    // Subtle rotation
+                    particle.rotation.x += 0.01;
+                    particle.rotation.y += 0.01;
+                    
+                    // Color pulsing
+                    particle.material.emissiveIntensity = 0.2 + Math.sin(time * 2 + offset) * 0.1;
+                }
+            });
+            
+            // Animate lights
+            pointLight1.position.x = Math.sin(time * 0.5) * 15;
+            pointLight1.position.z = Math.cos(time * 0.5) * 15;
+            
+            pointLight2.position.x = Math.cos(time * 0.7) * 15;
+            pointLight2.position.z = Math.sin(time * 0.7) * 15;
+            
+            renderer.render(scene, camera);
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Hide loading screen
+        setTimeout(() => {
+            document.getElementById('loading').style.display = 'none';
+        }, 500);
+        
+        // Start animation
+        animate();
+        
+        console.log('3D Middle Finger Hand loaded! 🖕 Drag to rotate 360°');
+    </script>
+</body>
+</html>
